@@ -1,0 +1,61 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    font-family: 'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+  }
+}
+
+/* Custom cozy Animal Crossing-inspired scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #f6eedc;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbb695;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #a88f6a;
+}
+
+.ac-card {
+  background: #fffdf7;
+  border: 2px solid #e6d7bd;
+  border-radius: 18px;
+  box-shadow: 0 3px 0 rgba(124, 92, 54, 0.12);
+}
+
+.ac-pill-btn {
+  border-radius: 999px;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease;
+}
+
+.ac-pill-btn:active {
+  transform: translateY(1px);
+}
+
+.grid-paper {
+  background-color: #fffdf8;
+  background-image:
+    radial-gradient(#dfd2bc 1.1px, transparent 1.1px);
+  background-size: 24px 24px;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}
