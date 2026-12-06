@@ -27,6 +27,7 @@ export interface Person {
   shirtColor: string;
   traits: string[];
   notes: string;
+  customDialogues?: string[];
   x: number;
   y: number;
 }

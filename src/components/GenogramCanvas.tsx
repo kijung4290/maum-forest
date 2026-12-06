@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CaseRecord,
   EmotionalLink,
@@ -17,9 +17,11 @@ import {
 import { buildCurvedPath, buildHouseholdOutline, buildZigzagPath } from '../utils/svgPaths';
 import { soundEngine } from '../utils/sound';
 import { renderCharacterPortrait3D } from '../village/portraitRenderer';
+import { getPairDialogue, getPersonalGreeting } from '../village/dialogues';
 import {
   HeartHandshake,
   Link2,
+  MessageCircle,
   MousePointer2,
   Play,
   Pause,
@@ -47,6 +49,7 @@ interface GenogramCanvasProps {
   onSelect: (sel: GenogramSelection) => void;
   onChangeCase: (updater: (prev: CaseRecord) => CaseRecord) => void;
   svgRef: React.RefObject<SVGSVGElement | null>;
+  readOnly?: boolean;
 }
 
 const NODE_RADIUS = 26;
@@ -57,6 +60,7 @@ export const GenogramCanvas: React.FC<GenogramCanvasProps> = ({
   onSelect,
   onChangeCase,
   svgRef,
+  readOnly = false,
 }) => {
   const [tool, setTool] = useState<EditorTool>('select');
   const [newPartnerStatus, setNewPartnerStatus] = useState<PartnerStatus>('married');
@@ -67,6 +71,17 @@ export const GenogramCanvas: React.FC<GenogramCanvasProps> = ({
   const [showAnimalBadges, setShowAnimalBadges] = useState(true);
   const [showEmotionalLines, setShowEmotionalLines] = useState(true);
   const [animateMotion, setAnimateMotion] = useState(true);
+  const [showDialogues, setShowDialogues] = useState(true);
+  const [dialogueTick, setDialogueTick] = useState(0);
+
+  // Cycle relationship conversation spotlight every 3.6 seconds when motion & dialogues are ON
+  useEffect(() => {
+    if (!animateMotion || !showDialogues) return;
+    const id = window.setInterval(() => {
+      setDialogueTick((t) => t + 1);
+    }, 3600);
+    return () => window.clearInterval(id);
+  }, [animateMotion, showDialogues]);
 
   const portraits3D = useMemo(() => {
     const map = new Map<string, string>();
@@ -86,6 +101,65 @@ export const GenogramCanvas: React.FC<GenogramCanvasProps> = ({
     caseData.people.forEach((p) => map.set(p.id, p));
     return map;
   }, [caseData.people]);
+
+  // Active relationship conversation bubbles for intuitive relationship storytelling on the Genogram
+  const activeBubbles = useMemo(() => {
+    if (!showDialogues) return [] as Array<{ personId: string; x: number; y: number; text: string; color: string }>;
+    const links = caseData.emotionalLinks;
+    let chosenLink: EmotionalLink | undefined;
+
+    if (selection?.kind === 'emotionalLink') {
+      chosenLink = links.find((l) => l.id === selection.id);
+    } else if (selection?.kind === 'person') {
+      const personLinks = links.filter(
+        (l) => l.sourceId === selection.id || l.targetId === selection.id
+      );
+      if (personLinks.length > 0) {
+        chosenLink = personLinks[dialogueTick % personLinks.length];
+      } else {
+        const p = peopleMap.get(selection.id);
+        if (p) {
+          return [
+            {
+              personId: p.id,
+              x: p.x,
+              y: p.y - 54,
+              text: getPersonalGreeting(p, caseData),
+              color: '#58B970',
+            },
+          ];
+        }
+      }
+    } else if (links.length > 0) {
+      chosenLink = links[dialogueTick % links.length];
+    }
+
+    if (!chosenLink) return [];
+    const src = peopleMap.get(chosenLink.sourceId);
+    const tgt = peopleMap.get(chosenLink.targetId);
+    if (!src || !tgt) return [];
+
+    const ex = getPairDialogue(src, tgt, chosenLink);
+    const meta = EMOTIONAL_RELATION_META[chosenLink.type];
+    // Offset vertically slightly if the two nodes are at nearly the same Y so bubbles never collide
+    const sameRow = Math.abs(src.y - tgt.y) < 35;
+    return [
+      {
+        personId: src.id,
+        x: src.x,
+        y: src.y - (sameRow ? 62 : 52),
+        text: ex.speakerLine,
+        color: meta.color,
+      },
+      {
+        personId: tgt.id,
+        x: tgt.x,
+        y: tgt.y - (sameRow ? 46 : 52),
+        text: ex.listenerLine,
+        color: meta.color,
+      },
+    ];
+  }, [showDialogues, caseData, selection, dialogueTick, peopleMap]);
 
   const partnerLinks = useMemo(
     () => caseData.familyLinks.filter((l) => l.type === 'partner'),
@@ -245,8 +319,9 @@ export const GenogramCanvas: React.FC<GenogramCanvasProps> = ({
       return;
     }
 
-    // Select & drag
+    // Select & drag (disable dragging in readOnly viewer mode)
     onSelect({ kind: 'person', id: person.id });
+    if (readOnly) return;
     const pt = clientToSvgPoint(e.clientX, e.clientY);
     draggingNodeRef.current = {
       id: person.id,
@@ -346,7 +421,8 @@ export const GenogramCanvas: React.FC<GenogramCanvasProps> = ({
     <div className="relative flex flex-col w-full h-full overflow-hidden rounded-2xl border-2 border-[#E4D5BA] bg-[#FFFDF8] shadow-ac">
       {/* Floating Top Toolbar */}
       <div className="no-print flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[#FAF2E1] border-b border-[#E7D9BE]">
-        <div className="flex flex-wrap items-center gap-1.5">
+        {!readOnly ? (
+          <div className="flex flex-wrap items-center gap-1.5">
           <button
             onClick={() => {
               setTool('select');
@@ -460,6 +536,11 @@ export const GenogramCanvas: React.FC<GenogramCanvasProps> = ({
             )}
           </div>
         </div>
+        ) : (
+          <div className="text-xs font-extrabold text-[#5C4936] px-1">
+            📐 움직이는 표준 가계도 · 인물을 클릭해 대사와 관계를 살펴보세요
+          </div>
+        )}
 
         {/* Right utility buttons */}
         <div className="flex items-center gap-1.5">
@@ -470,6 +551,18 @@ export const GenogramCanvas: React.FC<GenogramCanvasProps> = ({
           >
             {showEmotionalLines ? <Eye className="w-3.5 h-3.5 text-ac-leaf" /> : <EyeOff className="w-3.5 h-3.5 text-stone-400" />}
             관계선
+          </button>
+          <button
+            onClick={() => setShowDialogues((v) => !v)}
+            className={`ac-pill-btn flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold border ${
+              showDialogues
+                ? 'bg-[#E9FBF0] border-[#9AD8B1] text-[#286B3E]'
+                : 'bg-white border-[#E2D3B8] text-ac-ink hover:bg-[#FFF8EA]'
+            }`}
+            title="가족 간 관계 대사 말풍선 표시 전환"
+          >
+            <MessageCircle className="w-3.5 h-3.5" />
+            관계 대사
           </button>
           <button
             onClick={() => setAnimateMotion((v) => !v)}
@@ -493,7 +586,7 @@ export const GenogramCanvas: React.FC<GenogramCanvasProps> = ({
           </button>
           <button
             onClick={handleAutoLayout}
-            className="ac-pill-btn flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold bg-white border border-[#E2D3B8] text-ac-ink hover:bg-[#FFF8EA]"
+            className={`ac-pill-btn flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold bg-white border border-[#E2D3B8] text-ac-ink hover:bg-[#FFF8EA] ${readOnly ? 'hidden' : ''}`}
             title="세대별 자동 정렬"
           >
             <Sparkles className="w-3.5 h-3.5 text-amber-500" />
@@ -1037,6 +1130,48 @@ export const GenogramCanvas: React.FC<GenogramCanvasProps> = ({
                   >
                     {person.role}
                     {person.isDeceased && person.deathYear ? ` (故 ${person.deathYear})` : ''}
+                  </text>
+                </g>
+              );
+            })}
+
+            {/* 6. Live Relationship Speech Bubbles (intuitive storytelling on the Genogram) */}
+            {activeBubbles.map((b) => {
+              const display = b.text.length > 26 ? `${b.text.slice(0, 25)}…` : b.text;
+              const bw = Math.min(250, Math.max(110, display.length * 8.6 + 22));
+              const clampedX = Math.max(bw / 2 + 16, Math.min(960 - bw / 2 - 16, b.x));
+              const clampedY = Math.max(66, b.y);
+              return (
+                <g
+                  key={`${b.personId}-${dialogueTick}`}
+                  transform={`translate(${clampedX}, ${clampedY})`}
+                  className="pointer-events-none"
+                >
+                  <rect
+                    x={-bw / 2}
+                    y={-22}
+                    width={bw}
+                    height={24}
+                    rx={12}
+                    fill="rgba(255, 253, 247, 0.97)"
+                    stroke={b.color}
+                    strokeWidth="1.7"
+                  />
+                  <polygon
+                    points="-5,2 0,8 5,2"
+                    fill="rgba(255, 253, 247, 0.97)"
+                    stroke={b.color}
+                    strokeWidth="1.4"
+                  />
+                  <text
+                    x="0"
+                    y="-7"
+                    textAnchor="middle"
+                    fontSize="10"
+                    fontWeight="700"
+                    fill="#3E2F20"
+                  >
+                    {display}
                   </text>
                 </g>
               );

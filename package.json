@@ -10,9 +10,10 @@
   },
   "main": "dist-electron/main.js",
   "scripts": {
-    "dev": "concurrently -k \"vite\" \"wait-on http://localhost:5173 && tsc -p tsconfig.electron.json && electron .\"",
-    "dev:web": "vite",
-    "build:web": "tsc --noEmit && node scripts/clean-dist.cjs && vite build",
+    "dev": "npm run build:viewer && concurrently -k \"vite\" \"wait-on http://localhost:5173 && tsc -p tsconfig.electron.json && electron .\"",
+    "dev:web": "npm run build:viewer && vite",
+    "build:viewer": "node scripts/build-viewer.cjs",
+    "build:web": "npm run build:viewer && tsc --noEmit && node scripts/clean-dist.cjs && vite build",
     "build:electron": "tsc -p tsconfig.electron.json",
     "build": "npm run build:web && npm run build:electron",
     "start": "npm run build && electron .",

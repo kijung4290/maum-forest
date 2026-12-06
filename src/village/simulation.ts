@@ -3,10 +3,15 @@ import {
   EcoCategory,
   EcoLink,
   EcoRelationType,
-  EmotionalRelationType,
+  EmotionalLink,
   Person,
 } from '../types/case';
-import { EMOTIONAL_DIALOGUES, getEcoVisitLine, MEMORIAL_DIALOGUES, pickRandom } from './dialogues';
+import {
+  getEcoVisitLine,
+  getPairDialogue,
+  getPersonalGreeting,
+  pickRandom,
+} from './dialogues';
 import { soundEngine } from '../utils/sound';
 
 export const WORLD_W = 1200;
@@ -202,12 +207,13 @@ function getEmotionalLinkBetween(
   caseData: CaseRecord,
   aId: string,
   bId: string
-): EmotionalRelationType | null {
-  const link = caseData.emotionalLinks.find(
-    (l) =>
-      (l.sourceId === aId && l.targetId === bId) || (l.sourceId === bId && l.targetId === aId)
+): EmotionalLink | null {
+  return (
+    caseData.emotionalLinks.find(
+      (l) =>
+        (l.sourceId === aId && l.targetId === bId) || (l.sourceId === bId && l.targetId === aId)
+    ) || null
   );
-  return link ? link.type : null;
 }
 
 export function createInitialVillageWorld(
@@ -335,13 +341,16 @@ export function triggerGatherAtSquare(world: VillageWorldState, caseData: CaseRe
     return p && !p.isDeceased;
   });
   living.forEach((v, idx) => {
+    const person = caseData.people.find((pp) => pp.id === v.personId);
     const angle = (idx / Math.max(1, living.length)) * Math.PI * 2;
-    v.targetX = HOUSE_X + Math.cos(angle) * 78;
-    v.targetY = HOUSE_Y + 95 + Math.sin(angle) * 44;
+    v.targetX = HOUSE_X + Math.cos(angle) * 86;
+    v.targetY = HOUSE_Y + 95 + Math.sin(angle) * 48;
     v.state = 'walk';
     v.stateTimer = 4;
-    v.speechText = '광장으로 모여라! 🌿';
-    v.speechTimer = 2.4;
+    if (person) {
+      v.speechText = getPersonalGreeting(person, caseData);
+      v.speechTimer = 3.2;
+    }
   });
   soundEngine.playHeart();
 }
@@ -358,14 +367,14 @@ export function triggerCharacterGreeting(
   soundEngine.playChirp(pitch, 3);
 
   v.bounceOffset = 14;
+  v.speechText = getPersonalGreeting(person, caseData);
+  v.speechTimer = 3.8;
+
   if (person.isDeceased) {
-    v.speechText = pickRandom(MEMORIAL_DIALOGUES);
-    v.speechTimer = 3.5;
     spawnParticle(world, v.x, v.y - 45, 'sparkle', { maxLife: 1.6 });
     return;
   }
 
-  // Pick contextual greeting based on their strongest relationship
   const rels = caseData.emotionalLinks.filter(
     (l) => l.sourceId === person.id || l.targetId === person.id
   );
@@ -373,21 +382,15 @@ export function triggerCharacterGreeting(
   const hasClose = rels.some((r) => r.type === 'very-close' || r.type === 'close');
 
   if (person.isClient) {
-    v.speechText = hasClose
-      ? `안녕하세요! ${person.name}예요, 반가워요! 🌿`
-      : `안녕하세요, ${person.name}예요...`;
     v.mood = 'happy';
     spawnParticle(world, v.x, v.y - 46, 'heart');
   } else if (hasConflict && !hasClose) {
-    v.speechText = '요즘 마음이 조금 복잡해요...';
     v.mood = 'sad';
     spawnParticle(world, v.x, v.y - 44, 'sweat');
   } else {
-    v.speechText = `안녕! 나는 ${person.role} ${person.name}이야 😊`;
     v.mood = 'happy';
     spawnParticle(world, v.x, v.y - 46, 'note');
   }
-  v.speechTimer = 3.2;
 }
 
 export function stepVillageWorld(
@@ -508,74 +511,105 @@ export function stepVillageWorld(
       const otherPerson = personMap.get(other.personId);
       if (!otherPerson || otherPerson.isDeceased) continue;
 
-      const rel = getEmotionalLinkBetween(caseData, v.personId, other.personId);
-      if (!rel) continue;
+      const link = getEmotionalLinkBetween(caseData, v.personId, other.personId);
+      if (!link) continue;
+      const rel = link.type;
 
       const dx = other.x - v.x;
       const dy = other.y - v.y;
       const dist = Math.hypot(dx, dy);
 
-      // Cutoff: keep wide distance & turn away
-      if (rel === 'cutoff' && dist < 170 && dist > 1) {
-        const push = (170 - dist) * 0.9;
+      // Cutoff: keep wide distance & turn away with intuitive paired cue
+      if (rel === 'cutoff' && dist < 175 && dist > 1) {
+        const push = (175 - dist) * 0.9;
         v.targetX = clamp(v.x - (dx / dist) * push, 140, WORLD_W - 140);
         v.targetY = clamp(v.y - (dy / dist) * push, 150, WORLD_H - 110);
         v.facing = dx > 0 ? -1 : 1;
-        if (dist < 115 && v.speechTimer <= 0) {
-          v.speechText = pickRandom(EMOTIONAL_DIALOGUES.cutoff);
-          v.speechTimer = 2.6;
+        if (dist < 125 && v.speechTimer <= 0) {
+          const ex = getPairDialogue(person, otherPerson, link);
+          v.speechText = ex.speakerLine;
+          v.speechTimer = 3.2;
           v.emote = 'dots';
-          v.emoteTimer = 2.0;
+          v.emoteTimer = 2.2;
           v.mood = 'sad';
+          if (other.speechTimer <= 0) {
+            other.speechText = ex.listenerLine;
+            other.speechTimer = 3.2;
+            other.emote = 'dots';
+            other.emoteTimer = 2.0;
+          }
         }
       }
 
-      // Conflict encounter if close!
-      if (rel === 'conflict' && dist < 102 && v.state !== 'conflict' && v.shakeTimer <= 0) {
+      // Conflict encounter if close -> two-way clash dialogue!
+      if (rel === 'conflict' && dist < 108 && v.state !== 'conflict' && v.shakeTimer <= 0) {
+        const ex = getPairDialogue(person, otherPerson, link);
         v.state = 'conflict';
-        v.stateTimer = 2.4;
+        v.stateTimer = 2.8;
         v.shakeTimer = 1.6;
         v.mood = 'conflict';
         v.emote = 'lightning';
-        v.emoteTimer = 2.2;
+        v.emoteTimer = 2.4;
         v.facing = dx >= 0 ? 1 : -1;
         if (v.speechTimer <= 0) {
-          v.speechText = pickRandom(EMOTIONAL_DIALOGUES.conflict);
-          v.speechTimer = 2.8;
+          v.speechText = ex.speakerLine;
+          v.speechTimer = 3.4;
+        }
+        if (other.speechTimer <= 0) {
+          other.speechText = ex.listenerLine;
+          other.speechTimer = 3.4;
+          other.emote = 'lightning';
+          other.emoteTimer = 2.2;
+          other.shakeTimer = 1.2;
         }
         spawnParticle(world, (v.x + other.x) / 2, (v.y + other.y) / 2 - 38, 'lightning', {
           maxLife: 1.1,
         });
-        // Gently back away after clash
         if (dist > 1) {
           v.targetX = clamp(v.x - (dx / dist) * 90, 150, WORLD_W - 150);
           v.targetY = clamp(v.y - (dy / dist) * 70, 160, WORLD_H - 115);
         }
       }
 
-      // Close / Very-close joyful encounter!
+      // Close / Very-close / Normal / Distant encounter -> two-way role-aware dialogue!
       if (
-        (rel === 'very-close' || rel === 'close') &&
-        dist < 76 &&
+        (rel === 'very-close' || rel === 'close' || rel === 'normal' || rel === 'distant') &&
+        dist < 84 &&
         v.state !== 'chat' &&
         v.state !== 'conflict' &&
-        Math.random() < dt * 1.4
+        Math.random() < dt * (rel === 'very-close' || rel === 'close' ? 1.5 : 0.7)
       ) {
+        const ex = getPairDialogue(person, otherPerson, link);
         v.state = 'chat';
-        v.stateTimer = 3.2;
+        v.stateTimer = 3.5;
         v.partnerId = other.personId;
-        v.mood = 'happy';
-        v.emote = rel === 'very-close' ? 'heart' : 'note';
-        v.emoteTimer = 2.6;
+        v.mood = rel === 'distant' ? 'neutral' : 'happy';
+        v.emote = rel === 'very-close' ? 'heart' : rel === 'close' ? 'note' : rel === 'distant' ? 'dots' : 'sparkle';
+        v.emoteTimer = 2.8;
         v.facing = dx >= 0 ? 1 : -1;
         if (v.speechTimer <= 0) {
-          v.speechText = pickRandom(EMOTIONAL_DIALOGUES[rel]);
-          v.speechTimer = 3.0;
+          v.speechText = ex.speakerLine;
+          v.speechTimer = 3.6;
         }
-        spawnParticle(world, v.x, v.y - 46, rel === 'very-close' ? 'heart' : 'note', {
-          maxLife: 1.5,
-        });
+        if (other.speechTimer <= 0 && other.state !== 'conflict') {
+          other.speechText = ex.listenerLine;
+          other.speechTimer = 3.6;
+          other.facing = dx >= 0 ? -1 : 1;
+          other.emote = v.emote;
+          other.emoteTimer = 2.4;
+        }
+        if (rel === 'very-close' || rel === 'close') {
+          spawnParticle(world, v.x, v.y - 46, rel === 'very-close' ? 'heart' : 'note', {
+            maxLife: 1.5,
+          });
+        }
       }
+    }
+
+    // Occasional natural character-specific monologue while strolling/idling
+    if (v.speechTimer <= 0 && Math.random() < dt * 0.085) {
+      v.speechText = getPersonalGreeting(person, caseData);
+      v.speechTimer = 3.4;
     }
 
     // State timer transitions
@@ -692,8 +726,8 @@ export function stepVillageWorld(
             v.mood = isStress ? 'conflict' : 'happy';
             v.emote = isStress ? 'sweat' : 'gift';
             v.emoteTimer = 2.6;
-            v.speechText = getEcoVisitLine(b.category, ecoLink.relationType);
-            v.speechTimer = 3.2;
+            v.speechText = getEcoVisitLine(b.category, ecoLink.relationType, b.name);
+            v.speechTimer = 3.5;
             spawnParticle(world, v.x, v.y - 46, isStress ? 'sweat' : 'sparkle', { maxLife: 1.6 });
             continue;
           }

@@ -375,6 +375,27 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
           )}
         </div>
 
+        {/* Custom Character Dialogues */}
+        <div className="bg-[#FAF4E8] p-3 rounded-xl border border-[#E8DBC2]">
+          <label className="text-[11px] font-bold text-[#7C6853]">
+            💬 캐릭터 대사 (한 줄에 하나씩 · 관계 마을·가계도에 표시)
+          </label>
+          <textarea
+            rows={3}
+            value={(person.customDialogues || []).join('\n')}
+            onChange={(e) =>
+              updatePerson({
+                customDialogues: e.target.value
+                  .split('\n')
+                  .map((s) => s.trim())
+                  .filter((s) => s.length > 0),
+              })
+            }
+            placeholder="예: 할머니 무릎 아프신데 무리하지 마세요 ♥&#10;오늘 복지관 미술교실 너무 재밌었어요!"
+            className="w-full mt-1 px-2.5 py-2 text-xs rounded-xl border border-[#DCCBA9] bg-white resize-none"
+          />
+        </div>
+
         {/* Case Notes */}
         <div>
           <label className="text-[11px] font-bold text-[#7C6853]">인물 특이사항 / 사례 메모</label>

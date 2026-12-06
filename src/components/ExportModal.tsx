@@ -36,15 +36,15 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
   const handleExportHtml = async () => {
     try {
-      setBusyLabel('움직이는 인터랙티브 HTML 생성 중...');
+      setBusyLabel('앱과 동일한 3D 인터랙티브 HTML 생성 중...');
       setProgress(35);
       await new Promise((r) => setTimeout(r, 30));
-      const html = buildInteractiveAnimatedHtml(caseData);
+      const html = buildInteractiveAnimatedHtml(caseData, target);
       setProgress(85);
       const ok = await saveHtmlExport(`${caseData.title}_움직이는가계도`, html);
       if (ok) {
         soundEngine.playHeart();
-        onToast('움직이는 인터랙티브 HTML 파일을 저장했습니다!');
+        onToast('앱과 동일한 3D 움직이는 인터랙티브 HTML을 저장했습니다!');
         onClose();
       }
     } catch (err) {
@@ -204,7 +204,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   </span>
                 </div>
                 <p className="text-[11px] text-[#496F53] mt-0.5 leading-snug">
-                  파일 하나를 브라우저로 열면 <strong>움직이는 가계도 + 3D 캐릭터 마을</strong>이 오프라인에서 바로 작동합니다. 클릭·드래그 상호작용까지 포함됩니다.
+                  앱과 <strong>100% 동일한 실제 3D 지점토 관계 마을 · 움직이는 가계도 · 생태도</strong>가 파일 하나로 저장되어 오프라인 브라우저에서 그대로 작동합니다.
                 </p>
               </div>
             </button>

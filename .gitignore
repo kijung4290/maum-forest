@@ -1,6 +1,8 @@
 node_modules/
 dist/
+dist-viewer/
 dist-electron/
+src/generated/
 release/
 *.tsbuildinfo
 .DS_Store

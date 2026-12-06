@@ -38,6 +38,7 @@ interface EcomapCanvasProps {
   onSelect: (sel: EcomapSelection) => void;
   onChangeCase: (updater: (prev: CaseRecord) => CaseRecord) => void;
   svgRef: React.RefObject<SVGSVGElement | null>;
+  readOnly?: boolean;
 }
 
 const CENTER_X = 480;
@@ -51,6 +52,7 @@ export const EcomapCanvas: React.FC<EcomapCanvasProps> = ({
   onSelect,
   onChangeCase,
   svgRef,
+  readOnly = false,
 }) => {
   const [tool, setTool] = useState<'select' | 'link'>('select');
   const [pendingSystemId, setPendingSystemId] = useState<string | null>(null);
@@ -232,7 +234,8 @@ export const EcomapCanvas: React.FC<EcomapCanvasProps> = ({
     <div className="relative flex flex-col w-full h-full overflow-hidden rounded-2xl border-2 border-[#E4D5BA] bg-[#FFFDF8] shadow-ac">
       {/* Toolbar */}
       <div className="no-print flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[#FAF2E1] border-b border-[#E7D9BE]">
-        <div className="flex flex-wrap items-center gap-1.5">
+        {!readOnly ? (
+          <div className="flex flex-wrap items-center gap-1.5">
           <button
             onClick={() => {
               setTool('select');
@@ -316,15 +319,22 @@ export const EcomapCanvas: React.FC<EcomapCanvasProps> = ({
             )}
           </div>
         </div>
+        ) : (
+          <div className="text-xs font-extrabold text-[#5C4936] px-1">
+            🌐 표준 생태도 · 외부 자원 체계를 클릭해 상세 지원 내용을 확인하세요
+          </div>
+        )}
 
         <div className="flex items-center gap-1.5">
-          <button
-            onClick={handleArrangeCircle}
-            className="ac-pill-btn flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold bg-white border border-[#E2D3B8] text-ac-ink hover:bg-[#FFF8EA]"
-          >
-            <Compass className="w-3.5 h-3.5 text-ac-leaf" />
-            원형 정렬
-          </button>
+          {!readOnly && (
+            <button
+              onClick={handleArrangeCircle}
+              className="ac-pill-btn flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold bg-white border border-[#E2D3B8] text-ac-ink hover:bg-[#FFF8EA]"
+            >
+              <Compass className="w-3.5 h-3.5 text-ac-leaf" />
+              원형 정렬
+            </button>
+          )}
           <div className="flex items-center bg-white border border-[#E2D3B8] rounded-full px-1">
             <button onClick={() => setZoom((z) => Math.max(0.7, +(z - 0.1).toFixed(2)))} className="p-1 hover:text-ac-leaf">
               <ZoomOut className="w-3.5 h-3.5" />

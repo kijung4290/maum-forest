@@ -931,7 +931,7 @@ export class ThreeVillageScene {
         nameSprite.renderOrder = 20;
         rig.root.add(nameSprite);
 
-        const speechSprite = createTextSprite(() => {}, 420, 90, 3.05, 0.65);
+        const speechSprite = createTextSprite(() => {}, 480, 96, 3.45, 0.69);
         speechSprite.position.set(0, 2.66, 0);
         speechSprite.visible = false;
         speechSprite.renderOrder = 30;
@@ -1025,14 +1025,16 @@ export class ThreeVillageScene {
               ctx.fill();
               ctx.stroke();
 
-              ctx.font = '700 22px Pretendard, "Malgun Gothic", sans-serif';
+              const fontSize = speech.length > 21 ? 18 : 21;
+              ctx.font = `700 ${fontSize}px Pretendard, "Malgun Gothic", sans-serif`;
               ctx.fillStyle = '#3E2F20';
               ctx.textAlign = 'center';
               ctx.textBaseline = 'middle';
-              ctx.fillText(speech.length > 22 ? `${speech.slice(0, 21)}…` : speech, w / 2, (h - 16) / 2 + 2);
+              const shown = speech.length > 29 ? `${speech.slice(0, 28)}…` : speech;
+              ctx.fillText(shown, w / 2, (h - 18) / 2 + 3);
             },
-            420,
-            90
+            480,
+            96
           );
         }
       } else {
