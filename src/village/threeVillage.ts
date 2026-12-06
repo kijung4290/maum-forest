@@ -18,6 +18,11 @@ import {
   createCharacter3D,
   getCharacterAppearanceKey,
 } from './threeCharacters';
+import {
+  createPaperClayMaterial,
+  getClayBumpTexture,
+  getClayRoughnessTexture,
+} from './clayMaterial';
 
 const SCALE = 30; // 30 world px = 1 Three.js unit
 
@@ -52,52 +57,52 @@ interface TimeLightSpec {
 
 const TIME_LIGHTS: Record<VillageTimeOfDay, TimeLightSpec> = {
   morning: {
-    sky: '#9FE0F0',
-    fog: '#B5E8F5',
-    water: '#6AC6DF',
-    sunColor: '#FFF5DB',
-    sunIntensity: 1.55,
+    sky: '#BDDDE6',
+    fog: '#CBE4EB',
+    water: '#8BC2D1',
+    sunColor: '#FFF3D9',
+    sunIntensity: 1.45,
     sunPos: [16, 24, 14],
-    hemiSky: '#DFF7FF',
-    hemiGround: '#8BC97E',
-    hemiIntensity: 1.05,
-    windowGlow: 0.15,
+    hemiSky: '#F2F9FB',
+    hemiGround: '#A2BA94',
+    hemiIntensity: 1.15,
+    windowGlow: 0.14,
   },
   afternoon: {
-    sky: '#7ECFE6',
-    fog: '#9BDCEF',
-    water: '#56B8D6',
-    sunColor: '#FFF8E8',
-    sunIntensity: 1.7,
+    sky: '#AED3E0',
+    fog: '#C2DFE8',
+    water: '#7DB8C9',
+    sunColor: '#FFF5E1',
+    sunIntensity: 1.55,
     sunPos: [12, 28, 16],
-    hemiSky: '#E6F8FF',
-    hemiGround: '#82C273',
-    hemiIntensity: 1.1,
+    hemiSky: '#F5FAF9',
+    hemiGround: '#9DB88E',
+    hemiIntensity: 1.18,
     windowGlow: 0.12,
   },
   sunset: {
-    sky: '#F4A67C',
-    fog: '#F6B88F',
-    water: '#4E8CA6',
-    sunColor: '#FFB36B',
-    sunIntensity: 1.5,
+    sky: '#E8B394',
+    fog: '#EDC3A7',
+    water: '#6C98AB',
+    sunColor: '#FFC085',
+    sunIntensity: 1.42,
     sunPos: [-22, 12, 14],
-    hemiSky: '#FFD4AD',
-    hemiGround: '#7B8A5C',
-    hemiIntensity: 0.85,
-    windowGlow: 1.15,
+    hemiSky: '#FFE0C4',
+    hemiGround: '#8B916D',
+    hemiIntensity: 0.92,
+    windowGlow: 1.05,
   },
   night: {
-    sky: '#1E3152',
-    fog: '#24395E',
-    water: '#1F4260',
-    sunColor: '#B8D4FF',
+    sky: '#2B3B54',
+    fog: '#31425E',
+    water: '#2F4E66',
+    sunColor: '#C5D8F2',
     sunIntensity: 0.72,
     sunPos: [-12, 22, -10],
-    hemiSky: '#5878B0',
-    hemiGround: '#2C4A3B',
-    hemiIntensity: 0.65,
-    windowGlow: 1.65,
+    hemiSky: '#6C84AE',
+    hemiGround: '#3E5548',
+    hemiIntensity: 0.72,
+    windowGlow: 1.55,
   },
 };
 
@@ -267,7 +272,7 @@ export class ThreeVillageScene {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 1.02;
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(TIME_LIGHTS.afternoon.sky);
@@ -304,12 +309,12 @@ export class ThreeVillageScene {
     this.sunLight.shadow.bias = -0.0005;
     this.scene.add(this.sunLight);
 
-    // 1. Ocean plane
+    // 1. Matte painted paper-clay ocean plane
     const oceanGeo = new THREE.PlaneGeometry(180, 140, 32, 32);
-    const oceanMat = new THREE.MeshStandardMaterial({
-      color: TIME_LIGHTS.afternoon.water,
-      roughness: 0.28,
-      metalness: 0.08,
+    const oceanMat = createPaperClayMaterial(TIME_LIGHTS.afternoon.water, {
+      roughness: 0.82,
+      bumpScale: 0.026,
+      chalkMix: 0.12,
     });
     this.oceanMesh = new THREE.Mesh(oceanGeo, oceanMat);
     this.oceanMesh.rotation.x = -Math.PI / 2;
@@ -317,38 +322,38 @@ export class ThreeVillageScene {
     this.oceanMesh.receiveShadow = true;
     this.scene.add(this.oceanMesh);
 
-    // 2. Shoreline foam ring
+    // 2. Soft handmade shoreline rim
     const foamShape = makeRoundedRectShape(39.4, 24.4, 4.0);
     const foamGeo = new THREE.ShapeGeometry(foamShape);
     const foamMat = new THREE.MeshBasicMaterial({
-      color: '#FFFFFF',
+      color: '#FBF7EE',
       transparent: true,
-      opacity: 0.48,
+      opacity: 0.42,
     });
     this.foamMesh = new THREE.Mesh(foamGeo, foamMat);
     this.foamMesh.rotation.x = -Math.PI / 2;
     this.foamMesh.position.y = -0.52;
     this.scene.add(this.foamMesh);
 
-    // 3. Sandy beach plinth (3D extruded island base, top cleanly at y = -0.06)
+    // 3. Hand-molded cream paper-clay island rim base (top cleanly at y = -0.06)
     const sandShape = makeRoundedRectShape(38.2, 23.4, 3.6);
     const sandGeo = new THREE.ExtrudeGeometry(sandShape, {
       depth: 0.44,
       bevelEnabled: true,
       bevelThickness: 0.12,
       bevelSize: 0.28,
-      bevelSegments: 3,
+      bevelSegments: 4,
     });
     sandGeo.rotateX(Math.PI / 2);
     const sandMesh = new THREE.Mesh(
       sandGeo,
-      new THREE.MeshStandardMaterial({ color: '#F3DDA6', roughness: 0.9 })
+      createPaperClayMaterial('#EBDCB9', { roughness: 0.96, bumpScale: 0.048, chalkMix: 0.1 })
     );
     sandMesh.position.y = -0.18;
     sandMesh.receiveShadow = true;
     this.scene.add(sandMesh);
 
-    // 4. Lush Meadow Top Surface with procedural AC triangle grass + paths CanvasTexture
+    // 4. Matte Paper-Clay Meadow Top Surface (soft hand-painted clay grain, no AC triangle grid!)
     this.groundTexCanvas = document.createElement('canvas');
     this.groundTexCanvas.width = 1200;
     this.groundTexCanvas.height = 740;
@@ -359,10 +364,16 @@ export class ThreeVillageScene {
     const grassW = 36.2;
     const grassH = 21.4;
     const grassGeo = new THREE.PlaneGeometry(grassW, grassH);
-    const grassMat = new THREE.MeshStandardMaterial({
+    const grassMat = new THREE.MeshPhysicalMaterial({
       map: this.groundTex,
-      roughness: 0.9,
+      bumpMap: getClayBumpTexture(),
+      bumpScale: 0.042,
+      roughnessMap: getClayRoughnessTexture(),
+      roughness: 0.96,
       metalness: 0.0,
+      sheen: 0.28,
+      sheenRoughness: 0.94,
+      sheenColor: new THREE.Color('#FFF8EC'),
       transparent: true,
     });
     this.groundMesh = new THREE.Mesh(grassGeo, grassMat);
@@ -404,31 +415,31 @@ export class ThreeVillageScene {
     group.position.set(pondPos.x, 0.04, pondPos.z);
 
     const rim = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.95, 2.05, 0.08, 28),
-      new THREE.MeshStandardMaterial({ color: '#E6D4A7', roughness: 0.9 })
+      new THREE.CylinderGeometry(1.95, 2.05, 0.09, 28),
+      createPaperClayMaterial('#E4D2AA', { roughness: 0.96, bumpScale: 0.042 })
     );
     rim.scale.set(1, 1, 0.62);
     group.add(rim);
 
     const water = new THREE.Mesh(
       new THREE.CylinderGeometry(1.68, 1.68, 0.1, 28),
-      new THREE.MeshStandardMaterial({ color: '#64C2DE', roughness: 0.2, metalness: 0.12 })
+      createPaperClayMaterial('#7EC0D1', { roughness: 0.72, bumpScale: 0.02, chalkMix: 0.14 })
     );
     water.scale.set(1, 1, 0.6);
     water.position.y = 0.01;
     group.add(water);
 
-    // Lily pad & pink lotus
+    // Clay lily pad & soft lotus
     const lily = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.28, 0.28, 0.04, 16, 1, false, 0.3, Math.PI * 1.8),
-      new THREE.MeshStandardMaterial({ color: '#58B970', roughness: 0.7 })
+      new THREE.CylinderGeometry(0.28, 0.28, 0.05, 16, 1, false, 0.3, Math.PI * 1.8),
+      createPaperClayMaterial('#6FA978', { roughness: 0.94 })
     );
     lily.position.set(-0.5, 0.08, -0.1);
     group.add(lily);
 
     const lotus = new THREE.Mesh(
       new THREE.SphereGeometry(0.11, 10, 10),
-      new THREE.MeshStandardMaterial({ color: '#F7A1B8', roughness: 0.6 })
+      createPaperClayMaterial('#EFA7B9', { roughness: 0.94 })
     );
     lotus.position.set(-0.5, 0.14, -0.1);
     group.add(lotus);
@@ -442,27 +453,27 @@ export class ThreeVillageScene {
     // Base foundation
     const base = new THREE.Mesh(
       new THREE.BoxGeometry(3.4, 0.24, 2.6),
-      new THREE.MeshStandardMaterial({ color: '#C9B396', roughness: 0.9 })
+      createPaperClayMaterial('#CBB89E', { roughness: 0.96, bumpScale: 0.045 })
     );
     base.position.y = 0.12;
     base.castShadow = true;
     base.receiveShadow = true;
     g.add(base);
 
-    // Cream cottage walls
+    // Cream paper-clay cottage walls
     const walls = new THREE.Mesh(
       new THREE.BoxGeometry(3.1, 1.75, 2.3),
-      new THREE.MeshStandardMaterial({ color: '#FFF6E4', roughness: 0.85 })
+      createPaperClayMaterial('#FAF2E2', { roughness: 0.96, bumpScale: 0.042, chalkMix: 0.08 })
     );
     walls.position.y = 1.1;
     walls.castShadow = true;
     walls.receiveShadow = true;
     g.add(walls);
 
-    // Warm Terracotta Pyramid/Gable Roof
+    // Matte terracotta clay roof
     const roof = new THREE.Mesh(
       new THREE.ConeGeometry(2.55, 1.45, 4),
-      new THREE.MeshStandardMaterial({ color: '#DF6D51', roughness: 0.74 })
+      createPaperClayMaterial('#D9785D', { roughness: 0.94, bumpScale: 0.046, chalkMix: 0.14 })
     );
     roof.rotation.y = Math.PI / 4;
     roof.scale.set(1.12, 1, 0.88);
@@ -473,23 +484,23 @@ export class ThreeVillageScene {
     // Chimney
     const chimney = new THREE.Mesh(
       new THREE.BoxGeometry(0.42, 1.05, 0.42),
-      new THREE.MeshStandardMaterial({ color: '#A86248', roughness: 0.88 })
+      createPaperClayMaterial('#AD7259', { roughness: 0.96, bumpScale: 0.045 })
     );
     chimney.position.set(1.1, 2.55, -0.45);
     chimney.castShadow = true;
     g.add(chimney);
 
-    // Wooden arched door
+    // Clay wooden door
     const door = new THREE.Mesh(
       new THREE.BoxGeometry(0.68, 1.05, 0.12),
-      new THREE.MeshStandardMaterial({ color: '#9C6B3D', roughness: 0.78 })
+      createPaperClayMaterial('#A0764E', { roughness: 0.94, bumpScale: 0.038 })
     );
     door.position.set(0, 0.76, 1.15);
     g.add(door);
 
     const knob = new THREE.Mesh(
-      new THREE.SphereGeometry(0.055, 10, 10),
-      new THREE.MeshStandardMaterial({ color: '#F7C948', metalness: 0.5, roughness: 0.3 })
+      new THREE.SphereGeometry(0.058, 10, 10),
+      createPaperClayMaterial('#E8C062', { roughness: 0.82, chalkMix: 0.1 })
     );
     knob.position.set(0.2, 0.74, 1.24);
     g.add(knob);
@@ -498,16 +509,16 @@ export class ThreeVillageScene {
     [-0.95, 0.95].forEach((wx) => {
       const frame = new THREE.Mesh(
         new THREE.BoxGeometry(0.62, 0.62, 0.12),
-        new THREE.MeshStandardMaterial({ color: '#8C6239', roughness: 0.8 })
+        createPaperClayMaterial('#946E4B', { roughness: 0.94 })
       );
       frame.position.set(wx, 1.15, 1.15);
       g.add(frame);
 
       const glassMat = new THREE.MeshStandardMaterial({
-        color: '#FFE9A3',
-        emissive: '#FFCC55',
-        emissiveIntensity: 0.25,
-        roughness: 0.3,
+        color: '#FCEAC0',
+        emissive: '#F5C458',
+        emissiveIntensity: 0.22,
+        roughness: 0.68,
       });
       this.cottageWindowMats.push(glassMat);
       const glass = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.48, 0.14), glassMat);
@@ -515,16 +526,16 @@ export class ThreeVillageScene {
       g.add(glass);
     });
 
-    // Cute mailbox next to cottage
+    // Cute clay mailbox next to cottage
     const post = new THREE.Mesh(
       new THREE.CylinderGeometry(0.05, 0.05, 0.65, 8),
-      new THREE.MeshStandardMaterial({ color: '#8C6239', roughness: 0.85 })
+      createPaperClayMaterial('#946E4B', { roughness: 0.95 })
     );
     post.position.set(-2.0, 0.32, 1.1);
     g.add(post);
     const box = new THREE.Mesh(
       new THREE.BoxGeometry(0.28, 0.2, 0.36),
-      new THREE.MeshStandardMaterial({ color: '#58B970', roughness: 0.65 })
+      createPaperClayMaterial('#74AD81', { roughness: 0.94 })
     );
     box.position.set(-2.0, 0.66, 1.1);
     g.add(box);
@@ -575,17 +586,17 @@ export class ThreeVillageScene {
 
     const wall = new THREE.Mesh(
       new THREE.BoxGeometry(2.15, 1.35, 1.75),
-      new THREE.MeshStandardMaterial({ color: '#FFF9EC', roughness: 0.84 })
+      createPaperClayMaterial('#FAF3E4', { roughness: 0.96, bumpScale: 0.04, chalkMix: 0.08 })
     );
     wall.position.y = 0.72;
     wall.castShadow = true;
     wall.receiveShadow = true;
     g.add(wall);
 
-    // Colored awning/roof matching category
+    // Matte clay colored roof matching category
     const roof = new THREE.Mesh(
       new THREE.ConeGeometry(1.75, 1.05, 4),
-      new THREE.MeshStandardMaterial({ color: meta.roofColor, roughness: 0.7 })
+      createPaperClayMaterial(meta.roofColor, { roughness: 0.94, bumpScale: 0.044, chalkMix: 0.18 })
     );
     roof.rotation.y = Math.PI / 4;
     roof.scale.set(1.08, 1, 0.9);
@@ -596,7 +607,7 @@ export class ThreeVillageScene {
     // Door
     const door = new THREE.Mesh(
       new THREE.BoxGeometry(0.48, 0.78, 0.1),
-      new THREE.MeshStandardMaterial({ color: '#8C6239', roughness: 0.8 })
+      createPaperClayMaterial('#96714E', { roughness: 0.94, bumpScale: 0.036 })
     );
     door.position.set(0, 0.44, 0.88);
     g.add(door);
@@ -604,10 +615,10 @@ export class ThreeVillageScene {
     // Side windows
     [-0.64, 0.64].forEach((wx) => {
       const mat = new THREE.MeshStandardMaterial({
-        color: '#FFEBA8',
-        emissive: '#FFCC55',
-        emissiveIntensity: 0.2,
-        roughness: 0.3,
+        color: '#FCEAC0',
+        emissive: '#F5C458',
+        emissiveIntensity: 0.18,
+        roughness: 0.68,
       });
       windowMats.push(mat);
       const win = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.1), mat);
@@ -653,9 +664,9 @@ export class ThreeVillageScene {
     if (this.decorBuilt) return;
     this.decorBuilt = true;
 
-    const trunkMat = new THREE.MeshStandardMaterial({ color: '#8C6239', roughness: 0.88 });
-    const leafMat1 = new THREE.MeshStandardMaterial({ color: '#5BB96F', roughness: 0.78 });
-    const leafMat2 = new THREE.MeshStandardMaterial({ color: '#6ECC7F', roughness: 0.76 });
+    const trunkMat = createPaperClayMaterial('#946E4B', { roughness: 0.96, bumpScale: 0.044 });
+    const leafMat1 = createPaperClayMaterial('#6DA876', { roughness: 0.95, bumpScale: 0.048, chalkMix: 0.14 });
+    const leafMat2 = createPaperClayMaterial('#82BA86', { roughness: 0.95, bumpScale: 0.046, chalkMix: 0.14 });
 
     world.trees.forEach((tr) => {
       const g = new THREE.Group();
@@ -684,7 +695,7 @@ export class ThreeVillageScene {
       g.add(canopy3);
 
       if (tr.fruitColor) {
-        const fMat = new THREE.MeshStandardMaterial({ color: tr.fruitColor, roughness: 0.42 });
+        const fMat = createPaperClayMaterial(tr.fruitColor, { roughness: 0.92, bumpScale: 0.03, chalkMix: 0.16 });
         [
           [-0.4, 1.75, 0.65],
           [0.42, 1.9, 0.56],
@@ -700,9 +711,9 @@ export class ThreeVillageScene {
       this.treesList.push({ group: g, swayOffset: tr.swayOffset });
     });
 
-    // Flowers
-    const stemMat = new THREE.MeshStandardMaterial({ color: '#4DA862', roughness: 0.85 });
-    const centerMat = new THREE.MeshStandardMaterial({ color: '#F7C948', roughness: 0.6 });
+    // Handmade paper-clay flowers
+    const stemMat = createPaperClayMaterial('#649E6E', { roughness: 0.95 });
+    const centerMat = createPaperClayMaterial('#ECC764', { roughness: 0.94 });
     world.flowers.forEach((f) => {
       const g = new THREE.Group();
       const pos = worldTo3D(f.x, f.y);
@@ -714,7 +725,7 @@ export class ThreeVillageScene {
 
       const blossom = new THREE.Mesh(
         new THREE.SphereGeometry(0.11, 8, 8),
-        new THREE.MeshStandardMaterial({ color: f.color, roughness: 0.7 })
+        createPaperClayMaterial(f.color, { roughness: 0.94, chalkMix: 0.18 })
       );
       blossom.scale.set(1.2, 0.55, 1.2);
       blossom.position.y = 0.24;
@@ -746,43 +757,55 @@ export class ThreeVillageScene {
 
     const grassColor =
       opts.timeOfDay === 'night'
-        ? '#4B7B58'
+        ? '#55765E'
         : opts.timeOfDay === 'sunset'
-          ? '#87B66E'
+          ? '#96B27D'
           : opts.timeOfDay === 'morning'
-            ? '#94D689'
-            : '#89CF7B';
-    const grassDark =
+            ? '#A6CC94'
+            : '#9BC48B';
+    const grassPatchLight =
       opts.timeOfDay === 'night'
-        ? '#3E6B4B'
-        : opts.timeOfDay === 'sunset'
-          ? '#75A35D'
-          : '#77BE69';
+        ? 'rgba(130, 168, 138, 0.14)'
+        : 'rgba(232, 240, 206, 0.22)';
+    const grassPatchDark =
+      opts.timeOfDay === 'night'
+        ? 'rgba(42, 66, 50, 0.18)'
+        : 'rgba(108, 146, 92, 0.14)';
 
-    // Rounded grass meadow shape
+    // Rounded matte paper-clay meadow shape
     ctx.save();
     drawCanvasRoundedRect(ctx, 20, 16, W - 40, H - 32, 74);
     ctx.fillStyle = grassColor;
     ctx.fill();
     ctx.clip();
 
-    // Signature Animal Crossing subtle triangle grass pattern
-    ctx.fillStyle = grassDark;
-    for (let gx = 40; gx < W - 30; gx += 58) {
-      for (let gy = 36; gy < H - 30; gy += 52) {
-        const ox = (Math.floor(gy / 52) % 2) * 28;
-        ctx.beginPath();
-        ctx.moveTo(gx + ox, gy - 6);
-        ctx.lineTo(gx + ox - 7, gy + 5);
-        ctx.lineTo(gx + ox + 7, gy + 5);
-        ctx.closePath();
-        ctx.fill();
-      }
+    // Soft organic hand-painted paper-clay tonal mottling (no cartoon triangle grid!)
+    for (let i = 0; i < 48; i++) {
+      const px = ((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1) % 1 * W;
+      const py = ((Math.sin(i * 78.233) * 43758.5453) % 1 + 1) % 1 * H;
+      const rad = 55 + (i % 5) * 28;
+      const grad = ctx.createRadialGradient(px, py, 6, px, py, rad);
+      grad.addColorStop(0, i % 2 === 0 ? grassPatchLight : grassPatchDark);
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(px, py, rad, 0, Math.PI * 2);
+      ctx.fill();
     }
 
-    // Winding cream dirt paths to eco buildings
+    // Fine chalky paper-clay specks across the meadow
+    ctx.fillStyle = opts.timeOfDay === 'night' ? 'rgba(255,255,255,0.05)' : 'rgba(255,250,235,0.22)';
+    for (let i = 0; i < 180; i++) {
+      const sx = ((Math.sin(i * 41.3 + 3) * 43758.5453) % 1 + 1) % 1 * W;
+      const sy = ((Math.sin(i * 93.7 + 7) * 43758.5453) % 1 + 1) % 1 * H;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 1.5 + (i % 3) * 0.7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Winding warm cream clay paths to eco buildings
     ctx.lineCap = 'round';
-    ctx.strokeStyle = opts.timeOfDay === 'night' ? '#AFA48A' : '#EFE0BA';
+    ctx.strokeStyle = opts.timeOfDay === 'night' ? '#ABA18B' : '#EAE0C5';
     ctx.lineWidth = 34;
     if (opts.showEcoBuildings) {
       world.buildings.forEach((b) => {
@@ -795,28 +818,27 @@ export class ThreeVillageScene {
       });
     }
 
-    // Central plaza
-    ctx.fillStyle = opts.timeOfDay === 'night' ? '#AFA48A' : '#EFE0BA';
+    // Central handmade clay plaza
+    ctx.fillStyle = opts.timeOfDay === 'night' ? '#ABA18B' : '#EAE0C5';
     ctx.beginPath();
     ctx.ellipse(HOUSE_X, HOUSE_Y + 70, 162, 92, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.strokeStyle = opts.timeOfDay === 'night' ? '#8D8169' : '#DFC99B';
-    ctx.lineWidth = 3.5;
-    ctx.setLineDash([10, 8]);
+    // Soft sculpted clay border ring
+    ctx.strokeStyle = opts.timeOfDay === 'night' ? '#8E836E' : '#DACBAE';
+    ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.ellipse(HOUSE_X, HOUSE_Y + 70, 152, 84, 0, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.setLineDash([]);
 
     // Memorial Starlight Garden ring
     if (caseData.people.some((p) => p.isDeceased)) {
-      ctx.fillStyle = 'rgba(255, 250, 224, 0.36)';
+      ctx.fillStyle = 'rgba(255, 250, 224, 0.34)';
       ctx.beginPath();
       ctx.ellipse(HOUSE_X, 148, 128, 42, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(255, 232, 150, 0.8)';
-      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = 'rgba(240, 220, 155, 0.75)';
+      ctx.lineWidth = 2.2;
       ctx.setLineDash([6, 5]);
       ctx.stroke();
       ctx.setLineDash([]);

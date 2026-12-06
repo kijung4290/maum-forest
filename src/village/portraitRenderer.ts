@@ -38,16 +38,16 @@ export function renderCharacterPortrait3D(person: Person, angleY = 0.22): string
 
   const scene = new THREE.Scene();
 
-  // Warm cozy studio 3-point lighting
-  const hemi = new THREE.HemisphereLight('#FFFDF5', '#E8D5B7', 1.15);
+  // Warm handmade paper-clay tabletop studio lighting (soft shadows, powdery matte highlights)
+  const hemi = new THREE.HemisphereLight('#FFFDF6', '#DFCBB2', 1.25);
   scene.add(hemi);
 
-  const keyLight = new THREE.DirectionalLight('#FFF6E3', 1.45);
-  keyLight.position.set(2.4, 3.6, 3.2);
+  const keyLight = new THREE.DirectionalLight('#FFF3DC', 1.35);
+  keyLight.position.set(2.6, 3.8, 3.0);
   scene.add(keyLight);
 
-  const rimLight = new THREE.DirectionalLight('#C8ECFF', 0.65);
-  rimLight.position.set(-2.5, 2.0, -2.0);
+  const rimLight = new THREE.DirectionalLight('#F3E4D2', 0.55);
+  rimLight.position.set(-2.6, 2.2, -1.8);
   scene.add(rimLight);
 
   const rig = createCharacter3D(person);

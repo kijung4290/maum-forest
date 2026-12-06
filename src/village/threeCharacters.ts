@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { AnimalSpecies, Person } from '../types/case';
 import { ANIMAL_SPECIES_META } from '../utils/constants';
 import { VillagerAgent } from './simulation';
+import { createPaperClayMaterial } from './clayMaterial';
 
 export interface Character3DRig {
   root: THREE.Group;
@@ -38,15 +39,30 @@ export function getCharacterAppearanceKey(person: Person): string {
   ].join('|');
 }
 
-function makeClayMat(color: string | number, opts?: { roughness?: number; metalness?: number; transparent?: boolean; opacity?: number; emissive?: string | number; emissiveIntensity?: number }) {
-  return new THREE.MeshStandardMaterial({
-    color,
-    roughness: opts?.roughness ?? 0.78,
-    metalness: opts?.metalness ?? 0.04,
-    transparent: opts?.transparent ?? false,
-    opacity: opts?.opacity ?? 1,
-    emissive: opts?.emissive !== undefined ? new THREE.Color(opts.emissive) : new THREE.Color(0x000000),
-    emissiveIntensity: opts?.emissiveIntensity ?? 0,
+function makeClayMat(
+  color: string | number,
+  opts?: {
+    roughness?: number;
+    metalness?: number;
+    bumpScale?: number;
+    chalkMix?: number;
+    transparent?: boolean;
+    opacity?: number;
+    emissive?: string | number;
+    emissiveIntensity?: number;
+    useClayTexture?: boolean;
+  }
+) {
+  return createPaperClayMaterial(color, {
+    roughness: opts?.roughness ?? 0.94,
+    metalness: opts?.metalness ?? 0.0,
+    bumpScale: opts?.bumpScale ?? 0.038,
+    chalkMix: opts?.chalkMix ?? 0.13,
+    transparent: opts?.transparent,
+    opacity: opts?.opacity,
+    emissive: opts?.emissive,
+    emissiveIntensity: opts?.emissiveIntensity,
+    useClayTexture: opts?.useClayTexture ?? true,
   });
 }
 
@@ -392,18 +408,30 @@ export function createCharacter3D(person: Person): Character3DRig {
     transparent: isTransparent,
     opacity,
     emissive: person.isDeceased ? '#FFEBB8' : '#000000',
-    emissiveIntensity: person.isDeceased ? 0.18 : 0,
+    emissiveIntensity: person.isDeceased ? 0.16 : 0,
   });
   const limbMat = makeClayMat(limbColor, { transparent: isTransparent, opacity });
   const shirtMat = makeClayMat(person.shirtColor || '#68B984', {
-    roughness: 0.82,
+    roughness: 0.96,
+    bumpScale: 0.042,
     transparent: isTransparent,
     opacity,
   });
-  const collarMat = makeClayMat('#FFF8EA', { roughness: 0.85, transparent: isTransparent, opacity });
-  const eyeMat = makeClayMat('#221B17', { roughness: 0.12, metalness: 0.1 });
-  const shineMat = new THREE.MeshBasicMaterial({ color: '#FFFFFF' });
-  const blushMat = makeClayMat('#F595A6', { roughness: 0.85, transparent: true, opacity: opacity * 0.72 });
+  const collarMat = makeClayMat('#FAF2E3', { roughness: 0.96, transparent: isTransparent, opacity });
+  const eyeMat = makeClayMat('#2F2823', {
+    roughness: 0.52,
+    metalness: 0.0,
+    chalkMix: 0.02,
+    bumpScale: 0.012,
+  });
+  const shineMat = new THREE.MeshBasicMaterial({ color: '#FFFDF7' });
+  const blushMat = makeClayMat('#EDA1AC', {
+    roughness: 0.96,
+    chalkMix: 0.15,
+    transparent: true,
+    opacity: opacity * 0.65,
+    bumpScale: 0.02,
+  });
 
   // Ground selection & CT highlight ring
   const ringGeo = new THREE.RingGeometry(0.46, 0.58, 32);
@@ -550,23 +578,33 @@ export function createCharacter3D(person: Person): Character3DRig {
     headGroup.add(bridge);
   }
 
-  // Client (CT) floating Animal Crossing leaf crown charm
+  // Client (CT) floating hand-molded clay sprout charm
   let clientLeaf: THREE.Group | undefined;
   if (person.isClient) {
     clientLeaf = new THREE.Group();
-    clientLeaf.position.set(0, 0.72, 0);
-    const leafMat = makeClayMat('#48C76E', {
-      roughness: 0.38,
-      emissive: '#38B85E',
-      emissiveIntensity: 0.32,
+    clientLeaf.position.set(0, 0.7, 0);
+    const leafMat = makeClayMat('#78B385', {
+      roughness: 0.94,
+      chalkMix: 0.16,
+      emissive: '#589C68',
+      emissiveIntensity: 0.12,
     });
-    const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 12), leafMat);
-    leaf.scale.set(1.2, 0.7, 0.32);
-    leaf.rotation.z = 0.35;
+    const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.115, 14, 12), leafMat);
+    leaf.scale.set(1.2, 0.68, 0.42);
+    leaf.rotation.z = 0.38;
     clientLeaf.add(leaf);
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.02, 0.14, 6), makeClayMat('#2D7A43'));
-    stem.position.set(-0.08, -0.08, 0);
-    stem.rotation.z = 0.5;
+    const bud = new THREE.Mesh(
+      new THREE.SphereGeometry(0.068, 12, 10),
+      makeClayMat('#EAB96C', { roughness: 0.94, chalkMix: 0.14 })
+    );
+    bud.position.set(-0.08, -0.02, 0.02);
+    clientLeaf.add(bud);
+    const stem = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.018, 0.024, 0.14, 6),
+      makeClayMat('#7D654E', { roughness: 0.95 })
+    );
+    stem.position.set(-0.07, -0.09, 0);
+    stem.rotation.z = 0.45;
     clientLeaf.add(stem);
     headGroup.add(clientLeaf);
   }
