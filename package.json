@@ -12,7 +12,7 @@
   "scripts": {
     "dev": "concurrently -k \"vite\" \"wait-on http://localhost:5173 && tsc -p tsconfig.electron.json && electron .\"",
     "dev:web": "vite",
-    "build:web": "tsc --noEmit && vite build",
+    "build:web": "tsc --noEmit && node scripts/clean-dist.cjs && vite build",
     "build:electron": "tsc -p tsconfig.electron.json",
     "build": "npm run build:web && npm run build:electron",
     "start": "npm run build && electron .",
@@ -23,14 +23,17 @@
   },
   "dependencies": {
     "electron-updater": "^6.6.2",
+    "gifenc": "^1.0.3",
     "lucide-react": "^0.469.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
     "@types/react": "^19.0.6",
     "@types/react-dom": "^19.0.2",
+    "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.4.20",
     "concurrently": "^9.1.2",

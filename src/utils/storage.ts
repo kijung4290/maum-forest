@@ -112,6 +112,57 @@ export async function saveDataUrlPng(suggestedName: string, dataUrl: string): Pr
   return true;
 }
 
+export async function saveHtmlExport(suggestedName: string, htmlText: string): Promise<boolean> {
+  const safeName = suggestedName.replace(/[\\/:*?"<>|]/g, '_');
+  if (window.electronAPI?.saveHtmlFile) {
+    const res = await window.electronAPI.saveHtmlFile(safeName, htmlText);
+    return Boolean(res.ok);
+  }
+  const blob = new Blob([htmlText], { type: 'text/html;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${safeName}.html`;
+  a.click();
+  URL.revokeObjectURL(url);
+  return true;
+}
+
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const result = String(reader.result || '');
+      const idx = result.indexOf(',');
+      resolve(idx >= 0 ? result.slice(idx + 1) : result);
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+export async function saveBlobExport(
+  suggestedName: string,
+  ext: string,
+  blob: Blob,
+  filterName: string
+): Promise<boolean> {
+  const safeName = suggestedName.replace(/[\\/:*?"<>|]/g, '_');
+  const cleanExt = ext.replace(/^\./, '');
+  if (window.electronAPI?.saveBinaryFile) {
+    const b64 = await blobToBase64(blob);
+    const res = await window.electronAPI.saveBinaryFile(safeName, cleanExt, b64, filterName);
+    return Boolean(res.ok);
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${safeName}.${cleanExt}`;
+  a.click();
+  URL.revokeObjectURL(url);
+  return true;
+}
+
 export async function svgElementToPngDataUrl(svgEl: SVGSVGElement, width = 1600, height = 1040): Promise<string> {
   const cloned = svgEl.cloneNode(true) as SVGSVGElement;
   cloned.setAttribute('xmlns', 'http://www.w3.org/2000/svg');

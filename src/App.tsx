@@ -14,6 +14,7 @@ import { EcomapCanvas } from './components/EcomapCanvas';
 import { VillageCanvas } from './components/VillageCanvas';
 import { InspectorPanel, UnifiedSelection } from './components/InspectorPanel';
 import { CaseSidebar } from './components/CaseSidebar';
+import { ExportModal } from './components/ExportModal';
 import { soundEngine } from './utils/sound';
 import {
   Camera,
@@ -24,6 +25,7 @@ import {
   PanelLeft,
   PanelRight,
   RefreshCw,
+  Sparkles,
   Trees,
 } from 'lucide-react';
 import type { UpdateStatusPayload } from './types/electron';
@@ -35,6 +37,7 @@ export function App() {
   const [selection, setSelection] = useState<UnifiedSelection>(null);
   const [showLeftSidebar, setShowLeftSidebar] = useState(true);
   const [showRightInspector, setShowRightInspector] = useState(true);
+  const [showExportModal, setShowExportModal] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [appVersion, setAppVersion] = useState<string>('1.0.0');
@@ -317,19 +320,30 @@ export function App() {
             }`}
           >
             <Trees className="w-3.5 h-3.5" />
-            움직이는 관계 마을 ✨
+            3D 움직이는 관계 마을 ✨
           </button>
         </nav>
 
         {/* Right: Export & Inspector Toggle */}
         <div className="flex items-center gap-1.5">
           <button
+            onClick={() => {
+              soundEngine.playPop();
+              setShowExportModal(true);
+            }}
+            className="ac-pill-btn flex items-center gap-1.5 px-3 py-1.5 text-xs font-extrabold bg-gradient-to-r from-[#58B970] to-[#3B9A53] text-white hover:brightness-105 shadow-ac-sm"
+            title="움직이는 가계도 HTML · GIF · 동영상으로 내보내기"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            움직이는 내보내기
+          </button>
+          <button
             onClick={handleSavePng}
             className="ac-pill-btn flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold bg-[#FFF8E6] border border-[#E6CE95] text-[#7D5614] hover:bg-[#FFEFCA]"
             title="현재 화면을 고화질 PNG 이미지로 저장"
           >
             <Camera className="w-3.5 h-3.5" />
-            이미지 저장
+            PNG
           </button>
           <button
             onClick={handleExportPdf}
@@ -337,7 +351,7 @@ export function App() {
             title="PDF 보고서 출력 / 인쇄"
           >
             <FileText className="w-3.5 h-3.5 text-ac-leaf" />
-            PDF/인쇄
+            PDF
           </button>
           <button
             onClick={() => setShowRightInspector((v) => !v)}
@@ -458,6 +472,17 @@ export function App() {
           </aside>
         )}
       </div>
+
+      {/* Animated Export Modal (HTML / GIF / WebM) */}
+      {showExportModal && (
+        <ExportModal
+          caseData={activeCase}
+          viewMode={viewMode}
+          villageCanvasRef={villageCanvasRef}
+          onClose={() => setShowExportModal(false)}
+          onToast={showToast}
+        />
+      )}
 
       {/* Cozy Toast Notification */}
       {toast && (

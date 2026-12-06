@@ -26,6 +26,16 @@ export interface ElectronAPI {
   savePdf: (
     suggestedName: string
   ) => Promise<{ ok: boolean; canceled?: boolean; filePath?: string }>;
+  saveHtmlFile: (
+    suggestedName: string,
+    htmlText: string
+  ) => Promise<{ ok: boolean; canceled?: boolean; filePath?: string }>;
+  saveBinaryFile: (
+    suggestedName: string,
+    ext: string,
+    base64Data: string,
+    filterName: string
+  ) => Promise<{ ok: boolean; canceled?: boolean; filePath?: string }>;
   getDataDir: () => Promise<string>;
   getVersion: () => Promise<string>;
   checkForUpdates: () => Promise<{ ok: boolean; dev?: boolean; error?: string }>;

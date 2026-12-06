@@ -16,10 +16,13 @@ import {
 } from '../utils/constants';
 import { buildCurvedPath, buildHouseholdOutline, buildZigzagPath } from '../utils/svgPaths';
 import { soundEngine } from '../utils/sound';
+import { renderCharacterPortrait3D } from '../village/portraitRenderer';
 import {
   HeartHandshake,
   Link2,
   MousePointer2,
+  Play,
+  Pause,
   Plus,
   Sparkles,
   Users,
@@ -63,6 +66,17 @@ export const GenogramCanvas: React.FC<GenogramCanvasProps> = ({
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [showAnimalBadges, setShowAnimalBadges] = useState(true);
   const [showEmotionalLines, setShowEmotionalLines] = useState(true);
+  const [animateMotion, setAnimateMotion] = useState(true);
+
+  const portraits3D = useMemo(() => {
+    const map = new Map<string, string>();
+    if (!showAnimalBadges) return map;
+    caseData.people.forEach((p) => {
+      const url = renderCharacterPortrait3D(p, 0.22);
+      if (url) map.set(p.id, url);
+    });
+    return map;
+  }, [caseData.people, showAnimalBadges]);
 
   const draggingNodeRef = useRef<{ id: string; startX: number; startY: number; origX: number; origY: number } | null>(null);
   const panningRef = useRef<{ startX: number; startY: number; origPanX: number; origPanY: number } | null>(null);
@@ -458,12 +472,24 @@ export const GenogramCanvas: React.FC<GenogramCanvasProps> = ({
             관계선
           </button>
           <button
+            onClick={() => setAnimateMotion((v) => !v)}
+            className={`ac-pill-btn flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold border ${
+              animateMotion
+                ? 'bg-[#E9FBF0] border-[#9AD8B1] text-[#286B3E]'
+                : 'bg-white border-[#E2D3B8] text-ac-ink hover:bg-[#FFF8EA]'
+            }`}
+            title="가계도 캐릭터 및 관계선 움직임 미리보기 켜기/끄기"
+          >
+            {animateMotion ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+            {animateMotion ? '움직임 ON' : '정지'}
+          </button>
+          <button
             onClick={() => setShowAnimalBadges((v) => !v)}
             className="ac-pill-btn flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold bg-white border border-[#E2D3B8] text-ac-ink hover:bg-[#FFF8EA]"
-            title="캐릭터 아바타 뱃지 표시 전환 (공식 보고서 출력 시 끌 수 있습니다)"
+            title="3D 캐릭터 초상화 뱃지 표시 전환 (공식 보고서 출력 시 끌 수 있습니다)"
           >
             <span>🐾</span>
-            {showAnimalBadges ? '캐릭터 표시' : '표준 기호만'}
+            {showAnimalBadges ? '3D 캐릭터 표시' : '표준 기호만'}
           </button>
           <button
             onClick={handleAutoLayout}
@@ -529,12 +555,17 @@ export const GenogramCanvas: React.FC<GenogramCanvasProps> = ({
         <svg
           ref={svgRef}
           viewBox="0 0 960 620"
-          className="w-full h-full select-none"
+          className={`w-full h-full select-none ${animateMotion ? 'geno-animate' : ''}`}
           onMouseDown={handleSvgMouseDown}
           onMouseMove={handleSvgMouseMove}
           onMouseUp={handleSvgMouseUp}
           onMouseLeave={handleSvgMouseUp}
         >
+          <defs>
+            <clipPath id="geno-portrait-clip">
+              <circle cx="0" cy="0" r="15" />
+            </clipPath>
+          </defs>
           {/* Report header inside SVG so PNG exports include case metadata */}
           <g>
             <text x="24" y="30" fontSize="15" fontWeight="800" fill="#4A3B2C">
@@ -551,6 +582,7 @@ export const GenogramCanvas: React.FC<GenogramCanvasProps> = ({
               <g>
                 <path
                   d={householdPath}
+                  className="geno-household-dash"
                   fill="rgba(184, 232, 196, 0.16)"
                   stroke="#58A86C"
                   strokeWidth="2.2"
@@ -697,6 +729,7 @@ export const GenogramCanvas: React.FC<GenogramCanvasProps> = ({
                     {link.type === 'conflict' && (
                       <path
                         d={buildZigzagPath(src, tgt, 6, 13, curveOffset)}
+                        className="geno-conflict-line"
                         fill="none"
                         stroke={isSelected ? '#B91C1C' : meta.color}
                         strokeWidth={isSelected ? 3.2 : 2.3}
@@ -715,6 +748,11 @@ export const GenogramCanvas: React.FC<GenogramCanvasProps> = ({
                             strokeWidth={isSelected ? 2.6 : 1.9}
                           />
                         ))}
+                        {animateMotion && (
+                          <circle r="4" fill="#34D378" stroke="#FFFFFF" strokeWidth="1.2">
+                            <animateMotion dur="2.4s" repeatCount="indefinite" path={base.d} />
+                          </circle>
+                        )}
                       </>
                     )}
 
@@ -729,6 +767,11 @@ export const GenogramCanvas: React.FC<GenogramCanvasProps> = ({
                             strokeWidth={isSelected ? 2.6 : 2}
                           />
                         ))}
+                        {animateMotion && (
+                          <circle r="3.4" fill="#58C97E" stroke="#FFFFFF" strokeWidth="1">
+                            <animateMotion dur="3.1s" repeatCount="indefinite" path={base.d} />
+                          </circle>
+                        )}
                       </>
                     )}
 
@@ -744,6 +787,7 @@ export const GenogramCanvas: React.FC<GenogramCanvasProps> = ({
                     {link.type === 'distant' && (
                       <path
                         d={base.d}
+                        className="geno-distant-dash"
                         fill="none"
                         stroke={meta.color}
                         strokeWidth={isSelected ? 3 : 2}
@@ -817,6 +861,18 @@ export const GenogramCanvas: React.FC<GenogramCanvasProps> = ({
                   className="cursor-grab active:cursor-grabbing"
                   onMouseDown={(e) => handleNodeMouseDown(e, person)}
                 >
+                  {/* Gentle CT pulsing halo */}
+                  {person.isClient && (
+                    <circle
+                      r={NODE_RADIUS + 8}
+                      className="geno-ct-halo"
+                      fill="none"
+                      stroke="#F59E0B"
+                      strokeWidth="2"
+                      opacity="0.45"
+                    />
+                  )}
+
                   {/* Selection Halo */}
                   {(isSelected || isPending) && (
                     <circle
@@ -926,13 +982,37 @@ export const GenogramCanvas: React.FC<GenogramCanvasProps> = ({
                     </g>
                   )}
 
-                  {/* Optional cute Animal Crossing species badge */}
+                  {/* Optional cute 3D Animal Crossing character portrait medallion */}
                   {showAnimalBadges && (
-                    <g transform="translate(22, -22)">
-                      <circle r="11" fill={person.furColor} stroke="#FFFFFF" strokeWidth="2" />
-                      <text x="0" y="4" textAnchor="middle" fontSize="11">
-                        {speciesMeta.emoji}
-                      </text>
+                    <g transform="translate(24, -22)">
+                      <g
+                        className="geno-portrait-bob"
+                        style={{ animationDelay: `${(person.x % 7) * 0.22}s` }}
+                      >
+                        <circle
+                          r="16.5"
+                          fill="#FFFDF7"
+                          stroke={person.isClient ? '#E07A2F' : '#58B970'}
+                          strokeWidth="2.2"
+                        />
+                        {portraits3D.get(person.id) ? (
+                          <image
+                            href={portraits3D.get(person.id)}
+                            x="-16"
+                            y="-16"
+                            width="32"
+                            height="32"
+                            clipPath="url(#geno-portrait-clip)"
+                          />
+                        ) : (
+                          <>
+                            <circle r="13" fill={person.furColor} />
+                            <text x="0" y="4.5" textAnchor="middle" fontSize="13">
+                              {speciesMeta.emoji}
+                            </text>
+                          </>
+                        )}
+                      </g>
                     </g>
                   )}
 

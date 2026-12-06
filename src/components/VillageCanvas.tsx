@@ -10,9 +10,13 @@ import {
   WORLD_W,
 } from '../village/simulation';
 import { OverlayMode, renderVillageWorld } from '../village/renderer';
+import { CameraPreset, ThreeVillageScene } from '../village/threeVillage';
 import { soundEngine } from '../utils/sound';
 import {
+  Box,
   Building2,
+  Camera,
+  Layers,
   MessageCircle,
   Moon,
   Music,
@@ -45,6 +49,9 @@ export const VillageCanvas: React.FC<VillageCanvasProps> = ({
   onSelect,
   canvasRef,
 }) => {
+  const [renderMode, setRenderMode] = useState<'3d' | '2d'>('3d');
+  const [webglError, setWebglError] = useState(false);
+  const [cameraPreset, setCameraPreset] = useState<CameraPreset>('default');
   const [isPlaying, setIsPlaying] = useState(true);
   const [speed, setSpeed] = useState(1);
   const [timeOfDay, setTimeOfDay] = useState<VillageTimeOfDay>('afternoon');
@@ -55,8 +62,12 @@ export const VillageCanvas: React.FC<VillageCanvasProps> = ({
   const [bgmOn, setBgmOn] = useState(soundEngine.isBgmPlaying());
 
   const worldRef = useRef<VillageWorldState | null>(null);
+  const threeSceneRef = useRef<ThreeVillageScene | null>(null);
+  const canvas3DRef = useRef<HTMLCanvasElement | null>(null);
+  const canvas2DRef = useRef<HTMLCanvasElement | null>(null);
   const caseDataRef = useRef(caseData);
   const optsRef = useRef({
+    renderMode,
     isPlaying,
     speed,
     timeOfDay,
@@ -68,6 +79,7 @@ export const VillageCanvas: React.FC<VillageCanvasProps> = ({
 
   caseDataRef.current = caseData;
   optsRef.current = {
+    renderMode,
     isPlaying,
     speed,
     timeOfDay,
@@ -77,12 +89,51 @@ export const VillageCanvas: React.FC<VillageCanvasProps> = ({
     selection,
   };
 
+  // Keep parent canvasRef pointed at the currently visible canvas (3D or 2D)
+  useEffect(() => {
+    const activeCanvas = renderMode === '3d' && !webglError ? canvas3DRef.current : canvas2DRef.current;
+    (canvasRef as React.MutableRefObject<HTMLCanvasElement | null>).current = activeCanvas;
+  }, [renderMode, webglError, canvasRef]);
+
   // Re-sync world agents & buildings whenever caseData changes (live reaction to edits!)
   useEffect(() => {
     worldRef.current = createInitialVillageWorld(caseData, worldRef.current || undefined);
   }, [caseData]);
 
-  // Main 60fps animation loop
+  // Initialize / dispose Three.js 3D scene when in 3D mode
+  useEffect(() => {
+    if (renderMode !== '3d' || webglError) return;
+    const canvas = canvas3DRef.current;
+    if (!canvas) return;
+
+    let sceneCtrl: ThreeVillageScene | null = null;
+    try {
+      sceneCtrl = new ThreeVillageScene(canvas);
+      threeSceneRef.current = sceneCtrl;
+      (canvasRef as React.MutableRefObject<HTMLCanvasElement | null>).current = canvas;
+    } catch (err) {
+      console.error('3D WebGL initialization failed, falling back to 2D:', err);
+      setWebglError(true);
+      setRenderMode('2d');
+      return;
+    }
+
+    const parent = canvas.parentElement;
+    const ro = parent
+      ? new ResizeObserver(() => {
+          sceneCtrl?.resize();
+        })
+      : null;
+    if (parent && ro) ro.observe(parent);
+
+    return () => {
+      ro?.disconnect();
+      sceneCtrl?.dispose();
+      threeSceneRef.current = null;
+    };
+  }, [renderMode, webglError, canvasRef]);
+
+  // Main 60fps animation loop (unified simulation -> 3D or 2D renderer)
   useEffect(() => {
     let rafId = 0;
     let lastTime = performance.now();
@@ -92,31 +143,36 @@ export const VillageCanvas: React.FC<VillageCanvasProps> = ({
       lastTime = now;
 
       const world = worldRef.current;
-      const canvas = canvasRef.current;
       const o = optsRef.current;
 
-      if (world && canvas) {
+      if (world) {
         if (o.isPlaying) {
           stepVillageWorld(world, caseDataRef.current, rawDt * o.speed, o.timeOfDay === 'night');
         }
 
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.save();
-          ctx.clearRect(0, 0, canvas.width, canvas.height);
-          const scaleX = canvas.width / WORLD_W;
-          const scaleY = canvas.height / WORLD_H;
-          ctx.scale(scaleX, scaleY);
+        const renderOpts = {
+          timeOfDay: o.timeOfDay,
+          overlayMode: o.overlayMode,
+          selectedPersonId: o.selection?.kind === 'person' ? o.selection.id : null,
+          selectedSystemId: o.selection?.kind === 'ecoSystem' ? o.selection.id : null,
+          showEcoBuildings: o.showEcoBuildings,
+          showSpeechBubbles: o.showSpeechBubbles,
+        };
 
-          renderVillageWorld(ctx, world, caseDataRef.current, {
-            timeOfDay: o.timeOfDay,
-            overlayMode: o.overlayMode,
-            selectedPersonId: o.selection?.kind === 'person' ? o.selection.id : null,
-            selectedSystemId: o.selection?.kind === 'ecoSystem' ? o.selection.id : null,
-            showEcoBuildings: o.showEcoBuildings,
-            showSpeechBubbles: o.showSpeechBubbles,
-          });
-          ctx.restore();
+        if (o.renderMode === '3d' && threeSceneRef.current) {
+          threeSceneRef.current.render(world, caseDataRef.current, renderOpts);
+        } else if (o.renderMode === '2d' && canvas2DRef.current) {
+          const canvas = canvas2DRef.current;
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.save();
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            const scaleX = canvas.width / WORLD_W;
+            const scaleY = canvas.height / WORLD_H;
+            ctx.scale(scaleX, scaleY);
+            renderVillageWorld(ctx, world, caseDataRef.current, renderOpts);
+            ctx.restore();
+          }
         }
       }
 
@@ -125,10 +181,60 @@ export const VillageCanvas: React.FC<VillageCanvasProps> = ({
 
     rafId = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(rafId);
-  }, [canvasRef]);
+  }, []);
 
+  // --- 3D Pointer Interaction (Raycast Click & Drag Characters; Empty ground orbits camera) ---
+  const handle3DPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.button !== 0) return;
+    const world = worldRef.current;
+    const scene = threeSceneRef.current;
+    if (!world || !scene) return;
+
+    const hit = scene.hitTest(e.clientX, e.clientY);
+    if (hit?.kind === 'person') {
+      world.draggedPersonId = hit.id;
+      scene.setOrbitEnabled(false);
+      onSelect({ kind: 'person', id: hit.id });
+      const person = caseData.people.find((p) => p.id === hit.id);
+      if (person) {
+        triggerCharacterGreeting(world, person, caseData);
+      }
+      return;
+    }
+
+    if (hit?.kind === 'ecoSystem') {
+      soundEngine.playPop();
+      onSelect({ kind: 'ecoSystem', id: hit.id });
+      return;
+    }
+  };
+
+  const handle3DPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const world = worldRef.current;
+    const scene = threeSceneRef.current;
+    if (!world || !scene || !world.draggedPersonId) return;
+
+    const pt = scene.projectToWorldCoords(e.clientX, e.clientY);
+    if (!pt) return;
+    const v = world.villagers.find((a) => a.personId === world.draggedPersonId);
+    if (v) {
+      v.x = Math.max(100, Math.min(WORLD_W - 100, pt.wx));
+      v.y = Math.max(115, Math.min(WORLD_H - 85, pt.wy));
+      v.targetX = v.x;
+      v.targetY = v.y;
+    }
+  };
+
+  const handle3DPointerUp = () => {
+    if (worldRef.current) {
+      worldRef.current.draggedPersonId = null;
+    }
+    threeSceneRef.current?.setOrbitEnabled(true);
+  };
+
+  // --- 2D Mouse Interaction ---
   const toWorldCoords = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    const canvas = canvasRef.current;
+    const canvas = canvas2DRef.current;
     if (!canvas) return { x: 0, y: 0 };
     const rect = canvas.getBoundingClientRect();
     return {
@@ -137,12 +243,11 @@ export const VillageCanvas: React.FC<VillageCanvasProps> = ({
     };
   };
 
-  const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  const handle2DMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const world = worldRef.current;
     if (!world) return;
     const pt = toWorldCoords(e);
 
-    // 1. Hit-test villagers (top-most by Y first)
     const sorted = [...world.villagers].sort((a, b) => b.y - a.y);
     for (const v of sorted) {
       const dx = pt.x - v.x;
@@ -158,7 +263,6 @@ export const VillageCanvas: React.FC<VillageCanvasProps> = ({
       }
     }
 
-    // 2. Hit-test external system buildings
     if (showEcoBuildings) {
       for (const b of world.buildings) {
         if (Math.abs(pt.x - b.x) < 46 && Math.abs(pt.y - (b.y - 10)) < 42) {
@@ -172,7 +276,7 @@ export const VillageCanvas: React.FC<VillageCanvasProps> = ({
     onSelect(null);
   };
 
-  const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  const handle2DMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const world = worldRef.current;
     if (!world || !world.draggedPersonId) return;
     const pt = toWorldCoords(e);
@@ -185,7 +289,7 @@ export const VillageCanvas: React.FC<VillageCanvasProps> = ({
     }
   };
 
-  const handleMouseUp = () => {
+  const handle2DMouseUp = () => {
     if (worldRef.current) {
       worldRef.current.draggedPersonId = null;
     }
@@ -220,11 +324,53 @@ export const VillageCanvas: React.FC<VillageCanvasProps> = ({
     setBgmOn(playing);
   };
 
+  const handleSelectCameraPreset = (preset: CameraPreset) => {
+    soundEngine.playPop();
+    setCameraPreset(preset);
+    threeSceneRef.current?.setCameraPreset(preset);
+  };
+
   return (
     <div className="relative flex flex-col w-full h-full overflow-hidden rounded-2xl border-2 border-[#D9C7A5] bg-[#6BC4DE] shadow-ac">
       {/* Top Cozy Village Controls */}
       <div className="no-print flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[#FAF2E1] border-b border-[#E5D7BC]">
         <div className="flex flex-wrap items-center gap-1.5">
+          {/* 3D / 2D Mode Switcher */}
+          {!webglError && (
+            <div className="flex items-center bg-white border border-[#DECFA9] rounded-full p-0.5 text-[11px] font-extrabold shadow-ac-sm">
+              <button
+                onClick={() => {
+                  soundEngine.playHeart();
+                  setRenderMode('3d');
+                }}
+                className={`flex items-center gap-1 px-2.5 py-1 rounded-full transition-colors ${
+                  renderMode === '3d'
+                    ? 'bg-gradient-to-r from-[#58B970] to-[#3B9A53] text-white'
+                    : 'text-[#7C6853] hover:bg-[#FAF2E1]'
+                }`}
+                title="입체 3D 캐릭터와 디오라마 섬 마을"
+              >
+                <Box className="w-3 h-3" />
+                3D 마을
+              </button>
+              <button
+                onClick={() => {
+                  soundEngine.playPop();
+                  setRenderMode('2d');
+                }}
+                className={`flex items-center gap-1 px-2.5 py-1 rounded-full transition-colors ${
+                  renderMode === '2d'
+                    ? 'bg-[#8C6239] text-white'
+                    : 'text-[#7C6853] hover:bg-[#FAF2E1]'
+                }`}
+                title="클래식 2D 일러스트 마을"
+              >
+                <Layers className="w-3 h-3" />
+                2D 마을
+              </button>
+            </div>
+          )}
+
           <button
             onClick={() => setIsPlaying((p) => !p)}
             className={`ac-pill-btn flex items-center gap-1 px-3 py-1.5 text-xs font-bold ${
@@ -302,8 +448,34 @@ export const VillageCanvas: React.FC<VillageCanvasProps> = ({
           </button>
         </div>
 
-        {/* Time of Day & Cozy Audio */}
+        {/* Camera Presets (3D), Time of Day & Cozy Audio */}
         <div className="flex items-center gap-1.5">
+          {renderMode === '3d' && !webglError && (
+            <div className="flex items-center gap-0.5 bg-white border border-[#E2D3B8] rounded-full px-1.5 py-0.5 text-[10.5px] font-bold">
+              <Camera className="w-3 h-3 text-[#7C6853] mr-0.5" />
+              {(
+                [
+                  ['default', '기본'],
+                  ['closeup', '가까이'],
+                  ['top', '위에서'],
+                  ['side', '측면'],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  onClick={() => handleSelectCameraPreset(key)}
+                  className={`px-1.5 py-0.5 rounded-full transition-colors ${
+                    cameraPreset === key
+                      ? 'bg-[#58B970] text-white'
+                      : 'text-[#7C6853] hover:bg-[#FAF2E1]'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+
           <div className="flex items-center bg-white border border-[#E2D3B8] rounded-full p-0.5">
             {(
               [
@@ -351,18 +523,29 @@ export const VillageCanvas: React.FC<VillageCanvasProps> = ({
         </div>
       </div>
 
-      {/* Interactive Live Canvas */}
+      {/* Interactive Live 3D / 2D Canvas */}
       <div className="relative flex-1 flex items-center justify-center overflow-hidden bg-[#6BC4DE]">
-        <canvas
-          ref={canvasRef}
-          width={WORLD_W}
-          height={WORLD_H}
-          onMouseDown={handleMouseDown}
-          onMouseMove={handleMouseMove}
-          onMouseUp={handleMouseUp}
-          onMouseLeave={handleMouseUp}
-          className="w-full h-full object-contain cursor-pointer select-none"
-        />
+        {renderMode === '3d' && !webglError ? (
+          <canvas
+            ref={canvas3DRef}
+            onPointerDown={handle3DPointerDown}
+            onPointerMove={handle3DPointerMove}
+            onPointerUp={handle3DPointerUp}
+            onPointerLeave={handle3DPointerUp}
+            className="w-full h-full block cursor-grab active:cursor-grabbing select-none"
+          />
+        ) : (
+          <canvas
+            ref={canvas2DRef}
+            width={WORLD_W}
+            height={WORLD_H}
+            onMouseDown={handle2DMouseDown}
+            onMouseMove={handle2DMouseMove}
+            onMouseUp={handle2DMouseUp}
+            onMouseLeave={handle2DMouseUp}
+            className="w-full h-full object-contain cursor-pointer select-none"
+          />
+        )}
 
         {/* Floating Live Relationship Summary Pill (bottom-left) */}
         <div className="no-print absolute bottom-3 left-3 flex flex-wrap items-center gap-2 px-3.5 py-2 rounded-full bg-[#FFFDF7]/95 border-2 border-[#E2D3B8] shadow-ac-sm text-xs font-bold text-ac-ink">
@@ -376,7 +559,15 @@ export const VillageCanvas: React.FC<VillageCanvasProps> = ({
 
         {/* Helpful Interaction Hint (bottom-right) */}
         <div className="no-print absolute bottom-3 right-3 hidden xl:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#FFFDF7]/92 border border-[#E2D3B8] text-[11px] font-semibold text-[#7A6652]">
-          <span>💡 캐릭터를 <strong>클릭</strong>해 대화하거나 <strong>드래그</strong>해서 다른 인물 옆에 놓아보세요!</span>
+          {renderMode === '3d' ? (
+            <span>
+              💡 <strong>캐릭터 클릭/드래그</strong>로 상호작용 · <strong>빈 공간 드래그/휠</strong>로 3D 시점 회전·확대!
+            </span>
+          ) : (
+            <span>
+              💡 캐릭터를 <strong>클릭</strong>해 대화하거나 <strong>드래그</strong>해서 다른 인물 옆에 놓아보세요!
+            </span>
+          )}
         </div>
       </div>
     </div>

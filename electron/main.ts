@@ -222,6 +222,44 @@ ipcMain.handle('file:savePdf', async (_event, suggestedName: string) => {
   return { ok: true, filePath: result.filePath };
 });
 
+ipcMain.handle('file:saveHtml', async (_event, suggestedName: string, htmlText: string) => {
+  if (!mainWindow) return { ok: false, canceled: true };
+  const result = await dialog.showSaveDialog(mainWindow, {
+    title: '움직이는 인터랙티브 가계도(HTML) 저장',
+    defaultPath: `${suggestedName}.html`,
+    filters: [{ name: '움직이는 HTML 파일', extensions: ['html'] }],
+  });
+  if (result.canceled || !result.filePath) {
+    return { ok: false, canceled: true };
+  }
+  fs.writeFileSync(result.filePath, htmlText, 'utf-8');
+  return { ok: true, filePath: result.filePath };
+});
+
+ipcMain.handle(
+  'file:saveBinary',
+  async (
+    _event,
+    suggestedName: string,
+    ext: string,
+    base64Data: string,
+    filterName: string
+  ) => {
+    if (!mainWindow) return { ok: false, canceled: true };
+    const cleanExt = ext.replace(/^\./, '');
+    const result = await dialog.showSaveDialog(mainWindow, {
+      title: `${filterName} 저장`,
+      defaultPath: `${suggestedName}.${cleanExt}`,
+      filters: [{ name: filterName, extensions: [cleanExt] }],
+    });
+    if (result.canceled || !result.filePath) {
+      return { ok: false, canceled: true };
+    }
+    fs.writeFileSync(result.filePath, Buffer.from(base64Data, 'base64'));
+    return { ok: true, filePath: result.filePath };
+  }
+);
+
 ipcMain.handle('app:getDataDir', async () => {
   return app.getPath('userData');
 });

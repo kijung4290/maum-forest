@@ -28,6 +28,16 @@ export interface ElectronAPI {
   savePdf: (
     suggestedName: string
   ) => Promise<{ ok: boolean; canceled?: boolean; filePath?: string }>;
+  saveHtmlFile: (
+    suggestedName: string,
+    htmlText: string
+  ) => Promise<{ ok: boolean; canceled?: boolean; filePath?: string }>;
+  saveBinaryFile: (
+    suggestedName: string,
+    ext: string,
+    base64Data: string,
+    filterName: string
+  ) => Promise<{ ok: boolean; canceled?: boolean; filePath?: string }>;
   getDataDir: () => Promise<string>;
   getVersion: () => Promise<string>;
   checkForUpdates: () => Promise<{ ok: boolean; dev?: boolean; error?: string }>;
@@ -45,6 +55,10 @@ const api: ElectronAPI = {
   saveImagePng: (suggestedName, dataUrl) =>
     ipcRenderer.invoke('file:savePng', suggestedName, dataUrl),
   savePdf: (suggestedName) => ipcRenderer.invoke('file:savePdf', suggestedName),
+  saveHtmlFile: (suggestedName, htmlText) =>
+    ipcRenderer.invoke('file:saveHtml', suggestedName, htmlText),
+  saveBinaryFile: (suggestedName, ext, base64Data, filterName) =>
+    ipcRenderer.invoke('file:saveBinary', suggestedName, ext, base64Data, filterName),
   getDataDir: () => ipcRenderer.invoke('app:getDataDir'),
   getVersion: () => ipcRenderer.invoke('app:getVersion'),
   checkForUpdates: () => ipcRenderer.invoke('updater:check'),

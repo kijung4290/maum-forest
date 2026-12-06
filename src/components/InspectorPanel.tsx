@@ -24,6 +24,7 @@ import {
   SHIRT_PALETTE,
 } from '../utils/constants';
 import { soundEngine } from '../utils/sound';
+import { renderCharacterPortrait3D } from '../village/portraitRenderer';
 import { Plus, Trash2, Sparkles, Heart, Building2, User } from 'lucide-react';
 
 export type UnifiedSelection =
@@ -204,12 +205,37 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
           )}
         </div>
 
-        {/* Animal Crossing Character Customizer */}
+        {/* Animal Crossing 3D Character Customizer */}
         <div className="space-y-2.5 bg-[#F2FAF3] p-3 rounded-xl border border-[#CBE7D0]">
-          <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#2F6F41]">
-            <Sparkles className="w-3.5 h-3.5" />
-            동물의 숲 캐릭터 꾸미기
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#2F6F41]">
+              <Sparkles className="w-3.5 h-3.5" />
+              3D 캐릭터 꾸미기
+            </div>
+            <span className="text-[10px] font-bold text-[#488C5B] bg-white px-2 py-0.5 rounded-full border border-[#CBE7D0]">
+              {ANIMAL_SPECIES_META[person.species].label}
+            </span>
           </div>
+
+          {/* Live 3D Portrait Preview */}
+          {(() => {
+            const portraitUrl = renderCharacterPortrait3D(person, 0.24);
+            return portraitUrl ? (
+              <div className="flex items-center gap-3 bg-gradient-to-br from-[#FFFDF7] to-[#EAF8EC] p-2.5 rounded-xl border border-[#CBE7D0]">
+                <img
+                  src={portraitUrl}
+                  alt={person.name}
+                  className="w-16 h-16 rounded-2xl bg-[#E8F6FA] border-2 border-white shadow-ac-sm object-contain shrink-0"
+                />
+                <div className="text-[11px] leading-snug text-[#496F53]">
+                  <div className="font-extrabold text-[#2B5838]">{person.name} 3D 아바타</div>
+                  <p className="mt-0.5 text-[10px] text-[#5B7D64]">
+                    관계 마을·가계도 뱃지·움직이는 내보내기에 동일하게 반영됩니다.
+                  </p>
+                </div>
+              </div>
+            ) : null;
+          })()}
 
           <div className="grid grid-cols-5 gap-1.5">
             {(Object.keys(ANIMAL_SPECIES_META) as AnimalSpecies[]).map((sp) => {
